@@ -56,7 +56,8 @@ endif
 
 .DEFAULT_GOAL := help
 .PHONY: help install install-pip install-sistema check verificar run test \
-        clean clean-venv uninstall venv venv-shell deps-sistema
+        clean clean-venv uninstall venv venv-shell deps-sistema \
+        install-cli uninstall-cli install-py
 
 # ============================================================
 # Ajuda
@@ -69,6 +70,12 @@ help:
 	@echo "  make install-pip         Só pacotes Python (via pip)"
 	@echo "  make install-sistema     Só binários de sistema"
 	@echo "  make deps-sistema        Alias de install-sistema"
+	@echo "  make install-cli         Instala comando global (via shell script)"
+	@echo "  make uninstall-cli       Remove comando global (shell)"
+	@echo "  make install-py          Instalador Python universal (RECOMENDADO 1ª vez)"
+	@echo "  make install-py-auto     Instalação 100% automática (sem perguntas)"
+	@echo "  make install-py-check    Verifica estado da instalação"
+	@echo "  make uninstall-py        Remove via Python"
 	@echo
 	@echo -e "$(C_IN)Ambiente virtual$(C_END)"
 	@echo "  make venv                Cria .venv/"
@@ -232,3 +239,34 @@ uninstall:
 	@fi
 	@echo -e "$(C_OK)✓ Pacotes Python removidos$(C_END)"
 	@echo "  Binários de sistema não foram tocados (remova manualmente se quiser)"
+
+# ============================================================
+# CLI Global (comando tree-content-generator)
+# ============================================================
+install-cli:
+	@echo -e "$(C_IN)ℹ️  Instalando comando 'tree-content-generator' globalmente (via shell)$(C_END)"
+	@./install.sh --user
+
+install-cli-system:
+	@echo -e "$(C_IN)ℹ️  Instalando comando 'tree-content-generator' globalmente (sistema, via shell)$(C_END)"
+	@./install.sh --system
+
+uninstall-cli:
+	@echo -e "$(C_IN)ℹ️  Removendo comando 'tree-content-generator'$(C_END)"
+	@./install.sh --uninstall
+
+# Instalador Python (install.py) - RECOMENDADO para primeira vez
+# ============================================================
+install-py:
+	@echo -e "$(C_IN)ℹ️  Executando instalador Python universal...$(C_END)"
+	@python3 install.py
+
+install-py-auto:
+	@echo -e "$(C_IN)ℹ️  Instalação totalmente automática...$(C_END)"
+	@python3 install.py --auto
+
+install-py-check:
+	@python3 install.py --check
+
+uninstall-py:
+	@python3 install.py --uninstall

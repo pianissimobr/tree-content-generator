@@ -34,42 +34,102 @@ IA. Tudo em Python puro, com ferramentas externas opcionais para formatos exóti
 
 ---
 
-## 🚀 Uso rápido
+## 🚀 Início Rápido (Recomendado)
 
-~~~bash
-# 1. Clone e entre na pasta
+```bash
+# 1. Clone o projeto
 git clone https://github.com/SEU-USUARIO/tree-content-generator.git
 cd tree-content-generator
 
-# 2. Instale os opcionais (recomendado, mas não obrigatório)
-make install
+# 2. Instala TUDO com um comando (Python + sistema + comando global)
+python3 install.py
 
-# 3. Confira o que ficou disponível
-make check
+# 3. Pronto! Use de QUALQUER diretório
+tree-content-generator
+```
 
-# 4. Rode o gerador
-make run
-~~~
-
-O programa é **interativo**. Ele pergunta:
-
-1. Modo: só árvore, ou árvore + transcrição
-2. Diretório
-3. Nome do arquivo de saída
-4. Profundidade máxima da árvore
-5. Incluir arquivos ocultos?
-6. Limite de linhas por arquivo
-7. Transcrever só a raiz ou tudo?
-8. Tamanho máximo por arquivo
-9. **Containers** — ignorar / listar / listar+transcrever, com recursão
-10. Como salvar as transcrições — inline ou separado
-
-A qualquer momento, digite `sair` para cancelar — nada é escrito antes da
-confirmação final.
+> **O comando `tree-content-generator` usa automaticamente o diretório atual como entrada.**  
+> Não precisa passar `-d .` — basta entrar na pasta do projeto e rodar.
 
 ---
 
-## 📋 Formatos suportados
+## 📦 Opções de Instalação
+
+### 1. Instalador Python Universal (`install.py`) — **RECOMENDADO**
+
+```bash
+python3 install.py              # Interativo (padrão)
+python3 install.py --auto       # 100% automático (CI/CD, scripts)
+python3 install.py --check      # Só verifica o estado
+python3 install.py --uninstall  # Remove tudo
+python3 install.py --system     # Instala em /usr/local/bin (precisa sudo)
+```
+
+**O que ele faz automaticamente:**
+| Etapa | Descrição |
+|-------|-----------|
+| 🔍 **Detecta SO** | Ubuntu/Debian (apt), Fedora/RHEL (dnf), Arch (pacman), macOS (brew) |
+| 🐍 **Venv Python** | Cria `.venv` local se não existir |
+| 📦 **Deps Python** | `pycdlib`, `zstandard`, `py7zr`, `chardet` via pip |
+| 🔧 **Deps Sistema** | `p7zip`, `e2fsprogs`, `mtools`, `genisoimage`, `squashfs-tools`, `file`, `unrar` |
+| 🌐 **CLI Global** | Cria `tree-content-generator` em `~/.local/bin` |
+| 🛤️ **PATH** | Avisa se `~/.local/bin` não está no PATH |
+
+---
+
+### 2. Via Makefile (Alternativa)
+
+```bash
+make install-py        # Instalador Python interativo
+make install-py-auto   # Totalmente automático
+make install-py-check  # Verifica estado
+make uninstall-py      # Remove
+
+# Ou modo tradicional:
+make install           # pip + sistema
+make check             # Diagnóstico
+make run               # Executa interativo
+```
+
+---
+
+### 3. Instalação Mínima (Sem Opcionais)
+
+Nada a fazer. O script roda com `python3 geradordepastasearquivos.py` usando
+apenas a biblioteca padrão. Você perde alguns formatos extras, mas o core
+funciona:
+
+```bash
+python3 geradordepastasearquivos.py
+```
+
+---
+
+## 🎯 Uso do Comando Global
+
+Após `python3 install.py`, o comando `tree-content-generator` está disponível
+em **qualquer pasta**:
+
+```bash
+# Modo interativo (padrão se sem argumentos)
+tree-content-generator
+
+# Modo não-interativo (direto com flags)
+tree-content-generator --tree-only              # Apenas estrutura
+tree-content-generator -o saida.md              # Define arquivo de saída
+tree-content-generator -d /caminho/projeto      # Diretório específico
+tree-content-generator --max-depth 3            # Limita profundidade
+tree-content-generator --include-hidden         # Inclui ocultos
+tree-content-generator --archive-mode content   # Processa containers
+tree-content-generator --max-lines 50           # Limita linhas por arquivo
+tree-content-generator --root-only              # Só raiz transcrita
+tree-content-generator -y                       # Pula confirmação (auto)
+tree-content-generator --help                   # Todas as opções
+```
+
+---
+
+## 📋 Formatos Suportados
 
 | Formato | Nativo | Requer ferramenta | Transcreve? |
 |---|:---:|:---:|:---:|
@@ -97,165 +157,11 @@ nunca trava.
 
 ---
 
-## 🎯 Por que ele existe
+## 🎛️ Makefile — Todos os Alvos
 
-Ferramentas de árvore de diretórios geralmente fazem só duas coisas: listam nomes
-ou despejam bytes como texto. Nenhuma das duas resolve o problema real de
-**documentar um projeto que tem binários dentro** — firmware de dongle, pacotes
-Android, imagens de disco, `.deb`.
-
-O Tree Content Generator resolve isso tratando cada tipo de container como um
-**filesystem virtual** que pode ser aberto, percorrido e transcrito — com um
-handler específico por formato, detecção por magic bytes em vez de extensão, e
-recursão natural entre eles.
-
-O caso que originou o projeto: documentar o repositório do
-[OpenDongle](https://github.com/pianissimobr/OpenDongle) — que tem `boot.bin` e
-`rootfs.bin` (Android sparse images com ext4 dentro), `calibracao.tar` de 100 MB,
-`.pyc`, `.jsonl` e logs. Sem esse suporte, a documentação ficaria cheia de
-`📎 (binário)`.
-
----
-
-## 🔧 Instalação
-
-### Requisitos
-
-- **Python 3.8+** (usa `io.BytesIO`, `struct`, `tarfile`, `zipfile`)
-- **make** (opcional, mas simplifica tudo)
-- Nenhuma dependência Python obrigatória
-
-### Instalação completa (recomendado)
-
-~~~bash
-# 1. Ambiente virtual (isolado do sistema)
-make venv
-
-# 2. Pacotes Python (pycdlib, zstandard, py7zr, chardet)
-make install-pip
-
-# 3. Binários de sistema (7z, simg2img, debugfs, mdir, isoinfo, unsquashfs)
-make install-sistema
-
-# 4. Confira
-make check
-~~~
-
-### Instalação mínima (sem opcionais)
-
-Nada a fazer. O script já roda com `python3 geradordepastasearquivos.py` usando
-apenas a biblioteca padrão. Você perde:
-
-- `.7z`, `.rar` → sem `7z`/`py7zr`
-- `.zst`, `.tzst` → sem `zstandard`/`zstd`
-- `.iso` → sem `isoinfo`/`pycdlib`
-- `.squashfs` → sem `unsquashfs`
-- `.img` ext4 → sem `debugfs`
-- `.img` FAT → sem `mdir`
-- **Android sparse image** (crítico para o OpenDongle) → sem `simg2img`
-
-Nada disso trava o script — só mostra `✗ instale: ...` no diagnóstico.
-
-### Instalação manual (sem make)
-
-~~~bash
-# Python
-pip install -r requirements.txt
-
-# Sistema (Debian/Ubuntu/Mint)
-sudo apt install p7zip-full simg2img e2fsprogs mtools \
-                 genisoimage squashfs-tools file unrar-free
-
-# Sistema (Fedora/RHEL)
-sudo dnf install p7zip p7zip-plugins android-tools e2fsprogs \
-                 mtools genisoimage squashfs-tools file unrar
-
-# Sistema (Arch/Manjaro)
-sudo pacman -S p7zip android-tools e2fsprogs mtools cdrtools \
-               squashfs-tools file unrar
-~~~
-
-## 📖 Uso detalhado
-
-### Modo "só árvore"
-
-Rápido, nada é lido além dos nomes. Ideal para um overview de repositório grande.
-
-~~~
-├── 📁 src/
-│   ├── 📄 main.py
-│   └── 📄 utils.py
-├── 📄 README.md
-└── 📄 LICENSE
-~~~
-
-### Modo "árvore + transcrição" — inline
-
-Tudo num só `.md`. Bom para colar numa issue ou mandar por e-mail.
-
-~~~markdown
-├── 📄 main.py (2.1 KB)
-│   ```python
-│   def main():
-│       print("olá")
-│   ```
-~~~
-
-### Modo "árvore + transcrição" — separado
-
-O `.md` fica enxuto, com links; cada transcrição vira um arquivo à parte.
-
-~~~markdown
-├── 📄 main.py (2.1 KB) → [ver](saida_arquivos/0001__main.py.md)
-~~~
-
-E a pasta `saida_arquivos/`:
-
-~~~
-0001__main.py.md
-0002__core__engine.py.md
-0003__firmware.zip::modem__config.json.md
-~~~
-
-O `::` indica "dentro do archive" — fica óbvio de onde cada transcrição veio.
-
-### Containers aninhados
-
-O truque que faz tudo funcionar: os handlers **compõem sozinhos**. Um `boot.bin`
-do OpenDongle passa por três níveis automaticamente:
-
-~~~
-boot.bin
-  ↓ magic: \x3a\xff\x26\xed
-Android sparse image
-  ↓ simg2img → ext4
-ext2/3/4
-  ↓ debugfs
-/extlinux/extlinux.conf
-  ↓ transcrito!
-~~~
-
-A saída no `.md`:
-
-~~~
-├── 🗜️ **boot.bin** (12.4 MB) (android-sparse)
-│   └── 🗜️ Conteúdo de `imagem-raw.img` (nível 1, ext):
-│       ├── 📁 extlinux/
-│       │   └── 📄 extlinux.conf (312 B)
-│       │       ```text
-│       │       DEFAULT primary
-│       │       FDT /dtbs/qcom/msm8916-yiming-uz801v3.dtb
-│       │       ```
-│       └── 📄 Image.gz (8.2 MB)
-~~~
-
----
-
-## 🎛️ Makefile — todos os alvos
-
-~~~
+```bash
 make help              Mostra esta lista
-make install           pip + sistema
+make install           pip + sistema (tradicional)
 make install-pip       Só Python
 make install-sistema   Só binários de sistema
 make check             Diagnóstico do ambiente
@@ -265,35 +171,116 @@ make venv              Cria .venv/
 make venv-shell        Abre shell dentro do .venv
 make clean             Remove caches e saída gerada
 make uninstall         Remove pacotes Python do projeto
-~~~
+
+# === NOVO: Instalador Python Universal ===
+make install-py        Instalador Python interativo (RECOMENDADO 1ª vez)
+make install-py-auto   Instalação 100% automática (sem perguntas)
+make install-py-check  Verifica estado da instalação
+make uninstall-py      Remove via Python
+```
 
 Variáveis configuráveis:
 
-~~~bash
+```bash
 make PYTHON=python3.12 install-pip
 make VENV_DIR=.venv-tcg venv
-~~~
+```
+
+---
+
+## 💡 Exemplos de Saída
+
+### Modo "só árvore" — Rápido, apenas nomes
+
+```
+tree-content-generator/
+├── 📁 src/
+│   ├── 📄 main.py
+│   └── 📄 utils.py
+├── 📄 README.md
+└── 📄 LICENSE
+```
+
+### Modo "árvore + transcrição" — Inline (tudo no .md)
+
+```markdown
+## 🌳 Estrutura de Diretórios
+
+tree-content-generator/
+├── 📄 **main.py** (2.1 KB)
+│   ```python
+│   def main():
+│       print("olá")
+│   ```
+```
+
+### Modo "árvore + transcrição" — Separado (.md + pasta)
+
+```markdown
+## 🌳 Estrutura de Diretórios
+
+tree-content-generator/
+├── 📄 **main.py** (2.1 KB) → [ver](saida_arquivos/0001__main.py.md)
+```
+
+A pasta `saida_arquivos/`:
+```
+0001__main.py.md
+0002__core__engine.py.md
+0003__firmware.zip::modem__config.json.md
+```
+
+O `::` indica "dentro do archive" — fica óbvio de onde cada transcrição veio.
+
+---
+
+## 🔁 Containers Aninhados (O Diferencial)
+
+O segredo: os handlers **compõem sozinhos**. Um `boot.bin` do OpenDongle passa
+por três níveis automaticamente:
+
+```
+boot.bin
+  ↓ magic: \x3a\xff\x26\xed
+Android sparse image
+  ↓ simg2img → ext4
+ext2/3/4
+  ↓ debugfs
+/extlinux/extlinux.conf
+  ↓ transcrito!
+```
+
+A saída no `.md`:
+```
+├── 🗜️ **boot.bin** (12.4 MB) (android-sparse)
+│   └── 🗜️ Conteúdo de `imagem-raw.img` (nível 1, ext):
+│       ├── 📁 extlinux/
+│       │   └── 📄 extlinux.conf (312 B)
+│       │       ```text
+│       │       DEFAULT primary
+│       │       FDT /dtbs/qcom/msm8916-yiming-uz801v3.dtb
+│       │       ```
+│       └── 📄 Image.gz (8.2 MB)
+```
 
 ---
 
 ## 🏗️ Arquitetura
 
-Dois conceitos bastam para entender tudo:
+Dois conceitos bastam:
 
 **1. Detecção por magic bytes.** A função `detectar_formato_por_magic()` lê os
-primeiros 32 KB e casa contra uma tabela de assinaturas conhecidas (`PK\x03\x04`
-= zip, `\x1f\x8b` = gzip, `ANDROID!` = boot image, `EFI PART` em offset 512 = GPT,
-etc.). Extensão serve como fallback.
+primeiros 32 KB e casa contra assinaturas conhecidas (`PK\x03\x04` = zip,
+`\x1f\x8b` = gzip, `ANDROID!` = boot image, `EFI PART` em offset 512 = GPT).
 
 **2. Handler registry.** Cada formato tem um handler que implementa:
-
-~~~python
+```python
 class Handler:
     nome = 'zip'
     def disponivel(self):           # ferramenta instalada?
     def listar(self, source):        # [(nome, tamanho, is_dir), ...]
     def ler(self, source, nome):     # bytes do membro
-~~~
+```
 
 O processador recursivo chama `listar()`, monta a árvore visual, e — para cada
 membro — pergunta ao `detectar_formato_por_magic()` se aquele membro também é um
@@ -306,12 +293,11 @@ tudo trafega via `io.BytesIO`.
 
 ## 🧪 Testes
 
-~~~bash
+```bash
 make test
-~~~
+```
 
 Roda 16 checagens de fumaça que criam arquivos temporários em `/tmp` e validam:
-
 - Detecção por magic bytes de `zip`, `gzip`, `tar`, `tgz`, `android-boot`
 - `ZipHandler` e `TarHandler` listam e leem corretamente
 - `Registry.escolher` escolhe o handler certo por magic
@@ -321,74 +307,47 @@ Roda 16 checagens de fumaça que criam arquivos temporários em `/tmp` e validam
 - `valid_options` rejeita entrada fora da lista
 - Modos `inline` e `separate` geram a saída correta
 
-Tudo em `/tmp`, apagado no `finally`. Se algum teste falhar, ele é nomeado
-explicitamente.
-
 ---
 
-## 🐛 Problemas comuns
+## 🐛 Problemas Comuns
 
 ### "pip: externally-managed-environment"
-
-Debian 12+ e Ubuntu 24+ bloqueiam `pip install` fora de venv. Duas saídas:
-
-~~~bash
+Debian 12+ e Ubuntu 24+ bloqueiam `pip install` fora de venv:
+```bash
 make venv && make install-pip       # recomendado
 # ou
 pip install --break-system-packages -r requirements.txt
-~~~
+```
 
 ### "simg2img não encontrado"
-
-O `simg2img` não vem em todos os repositórios com esse nome. No Debian trixie:
-
-~~~bash
+```bash
 sudo apt install simg2img
-# se não achar, procure por:
+# se não achar:
 apt search sparse | grep -i android
-~~~
-
-Sem ele, `boot.bin` e `rootfs.bin` (Android sparse) não abrem.
+```
 
 ### Arquivo gerado fica gigante
-
-Se um `.zip` tem 500 `.py` e você escolheu transcrever, o `.md` pode ficar com
-MB. Use o **modo separado** — o `.md` principal continua pequeno e cada
-transcrição vira seu próprio arquivo.
-
-Ajuste também `MAX_ARCHIVE_TOTAL_BYTES` no início do script (padrão: 4 MB por
-container).
+Use **modo separado** (opção 2 no passo 10) — o `.md` principal continua pequeno.
 
 ### `.img` abre só como "não-texto"
-
-Provavelmente é uma **imagem particionada** (MBR/GPT) que o parser não reconheceu,
-ou é um formato exótico (ex.: UDF). O script cai no fallback `file -b` — se mesmo
-isso não identificar, marca como binário.
-
-Para investigar:
-
-~~~bash
+```bash
 file disco.img
 fdisk -l disco.img
-~~~
-
-### Quero só ver o que tem dentro de um `.tar` sem varrer o FS
-
-Use o modo **list-only** (opção 2 no passo 8). Ele mostra a árvore interna sem
-ler bytes. Perfeito para o `calibracao.tar` de 100 MB.
+```
 
 ---
 
 ## 🛠️ Desenvolvimento
 
 ### Estrutura
-
-~~~
+```
 .
 ├── Makefile
 ├── requirements.txt
 ├── instalar_opcionais.sh
-├── geradordepastasearquivos.py    ← arquivo principal (v6)
+├── install.py                      ← NOVO: instalador universal
+├── tree_content_generator          ← NOVO: wrapper CLI
+├── geradordepastasearquivos.py     ← arquivo principal (v6)
 ├── docs/
 │   ├── FORMATOS.md
 │   └── ARQUITETURA.md
@@ -396,42 +355,17 @@ ler bytes. Perfeito para o `calibracao.tar` de 100 MB.
 │   └── saida-exemplo.md
 └── tests/
     └── testes_smoke.py
-~~~
+```
 
 ### Adicionar suporte a um novo formato
+1. Crie uma classe que herde de `Handler`, implemente `listar()` e `ler()`
+2. Adicione a assinatura em `MAGIC`
+3. Registre a classe em `Registry.__init__`
 
-1. Crie uma classe que herde de `Handler`, implemente `listar()` e `ler()`.
-2. Adicione a assinatura em `MAGIC` (se o formato tem magic próprio).
-3. Registre a classe em `Registry.__init__`.
-
-Exemplo para um formato hipotético `.xyz` com magic `XYZ`:
-
-~~~python
-class XyzHandler(Handler):
-    nome, nativo, recursivo = 'xyz', True, True
-
-    def listar(self, source):
-        # devolve [(nome, tamanho, is_dir), ...]
-        ...
-
-    def ler(self, source, nome):
-        # devolve bytes do membro 'nome', ou None
-        ...
-~~~
-
-Depois:
-
-~~~python
-MAGIC.append((0, b'XYZ', 'xyz'))
-# e em Registry.__init__:
-for cls in (..., XyzHandler):
-~~~
-
-### Rodar os testes antes de commitar
-
-~~~bash
+### Rodar testes antes de commitar
+```bash
 make test && make clean
-~~~
+```
 
 ---
 
@@ -463,4 +397,3 @@ de hardware, documentação de projeto e inclusão digital. 🇧🇷
 > Este projeto nasceu de uma pergunta simples: e se a gente pudesse mandar um
 > projeto inteiro — com firmware, binários e tudo — como um único arquivo de
 > texto?
-

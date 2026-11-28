@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""
+Tree Content Generator - CLI Entry Point
+Wrapper que permite chamar 'tree-content-generator' de qualquer diretório.
+"""
+
+import os
+import sys
+import argparse
+import runpy
+from pathlib import Path
+
+# O diretório de instalação original é embutido no momento da instalação
+INSTALL_DIR = "__INSTALL_DIR__"
+
+# Adiciona o diretório de instalação ao path
+sys.path.insert(0, INSTALL_DIR)
+
+from geradordepastasearquivos import (
+    generate_tree_only,
+    generate_tree_with_content,
+    print_header,
+    print_success,
+    print_error,
+    print_info,
+    print_warning,
+    Colors,
+    UserCancelled,
+    MAX_FILE_SIZE,
+    MAX_ARCHIVE_DEPTH,
+)
+
+
+def create_parser():
+    parser = argparse.ArgumentParser(
+        prog="tree-content-generator",
+        description="Gera árvore de diretórios com transcrição de arquivos para Markdown",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Exemplos:
+  tree-content-generator                    # Modo interativo no diretório atual
+  tree-content-generator -d /caminho/projeto # Usa diretório específico
+  tree-content-generator --tree-only        # Apenas estrutura, sem transcrição
+  tree-content-generator -o saida.md        # Define arquivo de saída
+  tree-content-generator --max-depth 3      # Limita profundidade
+  tree-content-generator --include-hidden   # Inclui arquivos ocultos
+        """
+    )
+    
+    # Argumentos principais
+    parser.add_argument(
+        "-d", "--directory",
+        default=".",
+        help="Diretório raiz para processar (padrão: diretório atual)"
+    )
+    parser.add_argument(
+        "-o", "--output",
+        default="estrutura_completa.md",
+        help="Arquivo de saída Markdown (padrão: estrutura_completa.md)"
+    )
+    parser.add_argument(
+        "--tree-only",
+        action="store_true",
+        help="Gera apenas a estrutura de diretórios (sem transcrição de conteúdo)"
+    )
+    
+    # Opções de profundidade e filtros
+    parser.add_argument(
+        "--max-depth",
+        type=int,
+        default=None,
+        help="Profundidade máxima de diretórios (padrão: ilimitado)"
+    )
+    parser.add_argument(
+        "--include-hidden",
+        action="store_true",
+        help="Inclui arquivos e pastas ocultas (que começam com .)"
+    )
+    
+    # Opções de transcrição (só para modo com conteúdo)
+    parser.add_argument(
+        "--max-lines",
+        type=int,
+        default=None,
+        help="Máximo de linhas por arquivo transcrito (padrão: ilimitado)"
+    )
+    parser.add_argument(
+        "--root-only",
+        action="store_true",
+        help="Transcreve apenas arquivos da pasta raiz (ignora subpastas)"
+    )
+    parser.add_argument(
+        "--max-file-size",
+        type=float,
+        default=5,
+        help="Tamanho máximo por arquivo em MB (padrão: 5)"
+    )
+    
+    # Opções de containers/archives
+    parser.add_argument(
+        "--archive-mode",
+        choices=["skip", "list", "content"],
+        default="skip",
+        help="Como tratar containers (zip, tar, img, etc): skip=listar=content (padrão: skip)"
+    )
+    parser.add_argument(
+        "--archive-recurse",
+        action="store_true",
+        help="Recursa em containers dentro de containers"
+    )
+    parser.add_argument(
+        "--archive-max-depth",
+        type=int,
+        default=MAX_ARCHIVE_DEPTH,
+        help=f"Profundidade máxima de recursão em containers (padrão: {MAX_ARCHIVE_DEPTH})"
+    )
+    parser.add_argument(
+        "--output-mode",
+        choices=["inline", "separate"],
+        default="inline",
+        help="Onde salvar transcrições de containers: inline (no .md) ou separate (pasta à parte)"
+    )
+    parser.add_argument(
+        "--transcriptions-dir",
+        default=None,
+        help="Nome da pasta para transcrições separadas (padrão: <saida>_arquivos)"
+    )
+    
+    # Opções de conveniência
+    parser.add_argument(
+        "-y", "--yes",
+        action="store_true",
+        help="Pula confirmação e executa diretamente com as opções dadas"
+    )
+    parser.add_argument(
+        "--interactive",
+        action="store_true",
+        help="Força modo interativo (padrão se nenhum argumento for dado)"
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version="tree-content-generator v6"
+    )
+    
+    return parser
+
+
+def resolve_paths(args):
+    """Resolve e valida os caminhos."""
+    start_dir = os.path.abspath(args.directory)
+    if not os.path.isdir(start_dir):
+        print_error(f"Diretório não encontrado: {start_dir}")
+        sys.exit(1)
+    
+    # Se output não é caminho absoluto, resolve relativo ao diretório atual
+    output_file = args.output
+    if not os.path.isabs(output_file):
+        output_file = os.path.abspath(output_file)
+    
+    # Resolve transcriptions_dir se necessário
+    trans_dir = args.transcriptions_dir
+    if trans_dir and not os.path.isabs(trans_dir):
+        trans_dir = os.path.abspath(trans_dir)
+    
+    return start_dir, output_file, trans_dir
+
+
+def run_non_interactive(args):
+    """Executa no modo não-interativo com argumentos da linha de comando."""
+    start_dir, output_file, trans_dir = resolve_paths(args)
+    
+    # Verifica se arquivo de saída já existe
+    if os.path.exists(output_file) and not args.yes:
+        print_warning(f"Arquivo '{output_file}' já existe.")
+        try:
+            resp = input("Sobrescrever? [s/N]: ").strip().lower()
+            if resp not in ('s', 'sim', 'y', 'yes'):
+                print_info("Cancelado.")
+                return False
+        except EOFError:
+            print_info("Cancelado.")
+            return False
+    
+    print_header("🌳 TREE CONTENT GENERATOR")
+    print_info(f"Diretório: {start_dir}")
+    print_info(f"Saída: {output_file}")
+    print_info(f"Modo: {'Apenas Árvore' if args.tree_only else 'Árvore + Transcrição'}")
+    
+    if args.tree_only:
+        return generate_tree_only(
+            start_dir=start_dir,
+            output_file=output_file,
+            max_depth=args.max_depth,
+            include_hidden=args.include_hidden
+        )
+    else:
+        return generate_tree_with_content(
+            start_dir=start_dir,
+            output_file=output_file,
+            max_depth=args.max_depth,
+            max_file_lines=args.max_lines,
+            include_hidden=args.include_hidden,
+            root_only=args.root_only,
+            max_file_size=args.max_file_size * 1024 * 1024,
+            archive_mode=args.archive_mode,
+            archive_recurse=args.archive_recurse,
+            archive_max_depth=args.archive_max_depth,
+            output_mode=args.output_mode,
+            transcriptions_dir=trans_dir
+        )
+
+
+def run_interactive():
+    """Executa o modo interativo original."""
+    # Importa e executa o main_interactive do módulo principal
+    from geradordepastasearquivos import main_interactive
+    main_interactive()
+
+
+def main():
+    parser = create_parser()
+    args = parser.parse_args()
+    
+    # Se nenhum argumento foi passado (além do programa), roda interativo
+    # Verifica se foi passado algum argumento "real" (não apenas defaults)
+    argv = sys.argv[1:]
+    
+    # Se --interactive foi passado explicitamente, ou nenhum argumento foi dado
+    if args.interactive or len(argv) == 0:
+        run_interactive()
+    else:
+        # Modo não-interativo com os argumentos fornecidos
+        try:
+            success = run_non_interactive(args)
+            if success:
+                print_header("✅ CONCLUÍDO")
+                sys.exit(0)
+            else:
+                print_header("❌ FALHOU")
+                sys.exit(1)
+        except UserCancelled as e:
+            print_warning(str(e))
+            sys.exit(130)
+        except KeyboardInterrupt:
+            print("\n\nCancelado pelo usuário.")
+            sys.exit(130)
+        except Exception as e:
+            print_error(f"Erro inesperado: {e}")
+            import traceback
+            traceback.print_exc()
+            sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
